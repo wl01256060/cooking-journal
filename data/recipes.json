@@ -765,7 +765,12 @@
       "想要更酥可以用炸的。"
     ],
     "addedAt": "2026-09-29",
-    "completions": []
+    "completions": [
+      {
+        "date": "2026-11-29",
+        "photo": "images/shio-kombu-chicken-dango-20261129.jpg"
+      }
+    ]
   },
   {
     "id": "rice-paper-chicken-bites",
@@ -843,7 +848,13 @@
       "需要氣炸鍋。"
     ],
     "addedAt": "2026-09-29",
-    "completions": []
+    "completions": [
+      {
+        "date": "2026-11-29",
+        "photo": "images/rice-paper-chicken-bites-20261129.jpg",
+        "improve": "只用雞胸肉有點太乾；用我家的氣炸鍋 190°C 氣炸 10 分鐘會太久"
+      }
+    ]
   },
   {
     "id": "chicken-ball-miso-soup",
@@ -926,7 +937,12 @@
       "雞肉丸不要煮太久，保持微滾才嫩。"
     ],
     "addedAt": "2026-09-29",
-    "completions": []
+    "completions": [
+      {
+        "date": "2026-11-29",
+        "photo": "images/chicken-ball-miso-soup-20261129.jpg"
+      }
+    ]
   },
   {
     "id": "korean-potato-pancake",
