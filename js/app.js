@@ -76,6 +76,20 @@
       : `<button class="rcard-plan${on ? ' on' : ''}" data-plan="${esc(r.id)}" aria-label="${on ? '從計劃移除' : '加入計劃'}" title="${on ? '從計劃移除' : '加入計劃'}">${on ? '✓' : '＋'}</button>`;
   };
   const allIngredients = (r) => r.ingredients.flatMap((g) => g.items);
+  // 同一道菜的不同做法：食譜填相同的 dish 就會歸成一組；熟練度與圖鑑以整道菜計算
+  const dishKey = (r) => r.dish || r.id;
+  const dishName = (r) => r.dish || r.name;
+  const versionName = (r) => r.version || (r.video && r.video.channel) || r.name;
+  const lastDate = (r) => r.completions.length ? r.completions[r.completions.length - 1].date : '';
+  // 版本排序：做過最多次的在前，其次是先加入的
+  const dishVersions = (r) => recipes.filter((x) => dishKey(x) === dishKey(r))
+    .sort((a, b) => b.completions.length - a.completions.length || String(a.addedAt).localeCompare(String(b.addedAt)));
+  const dishCount = (r) => dishVersions(r).reduce((n, x) => n + x.completions.length, 0);
+  const dishGroups = () => {
+    const m = new Map();
+    recipes.forEach((r) => { if (!m.has(dishKey(r))) m.set(dishKey(r), dishVersions(r)); });
+    return [...m.values()];
+  };
 
   /* ---------- stats ---------- */
   function compute() {
@@ -84,7 +98,7 @@
       .flatMap((r) => r.completions.map((c) => ({ ...c, recipe: r, d: parseDate(c.date) })))
       .sort((a, b) => a.d - b.d);
     const total = comps.length;
-    const distinct = recipes.filter((r) => r.completions.length).length;
+    const distinct = new Set(recipes.filter((r) => r.completions.length).map(dishKey)).size;
 
     // 稱號
     const titles = config.titles;
@@ -172,7 +186,7 @@
     const ingMap = {};
     comps.forEach((c) => allIngredients(c.recipe).forEach((it) => { ingMap[it.name] = (ingMap[it.name] || 0) + 1; }));
 
-    const star3 = recipes.filter((r) => r.completions.length >= MASTERY[2]).length;
+    const star3 = dishGroups().filter((vs) => vs.reduce((n, x) => n + x.completions.length, 0) >= MASTERY[2]).length;
     const cats = new Set(comps.map((c) => c.recipe.category)).size;
     const hard = comps.some((c) => c.recipe.difficulty >= 3) ? 1 : 0;
     const improves = comps.filter((c) => c.improve).length;
@@ -238,8 +252,8 @@
         <div class="card stat-card">
           <div class="eyebrow">料理圖鑑</div>
           <div>
-            <div class="big num">${s.distinct} / ${recipes.length}</div>
-            <div class="bar"><span style="width:${pct(s.distinct, recipes.length || 1)}%"></span></div>
+            <div class="big num">${s.distinct} / ${dishGroups().length}</div>
+            <div class="bar"><span style="width:${pct(s.distinct, dishGroups().length || 1)}%"></span></div>
             <div class="sub">食材圖鑑 ${Object.keys(s.ingMap).length} 種</div>
           </div>
         </div>
@@ -281,24 +295,30 @@
     const el = document.getElementById('list');
     if (!el) return;
     const q = ui.q.trim().toLowerCase();
-    const list = recipes.filter((r) => {
-      const done = r.completions.length > 0;
-      if (ui.status === 'done' && !done) return false;
-      if (ui.status === 'todo' && done) return false;
+    // 一道菜一張卡片：只要其中一個做法符合條件就顯示
+    const match = (r) => {
       if (ui.category && r.category !== ui.category) return false;
       if (ui.difficulty && String(r.difficulty) !== ui.difficulty) return false;
       if (!q) return true;
-      const hay = [r.name, r.category, ...(r.techniques || []), ...allIngredients(r).map((i) => i.name)].join(' ').toLowerCase();
+      const hay = [r.name, r.dish, r.version, r.category, ...(r.techniques || []), ...allIngredients(r).map((i) => i.name)].join(' ').toLowerCase();
       return q.split(/\s+/).every((w) => hay.includes(w));
+    };
+    const list = dishGroups().filter((vs) => {
+      const done = vs.some((x) => x.completions.length);
+      if (ui.status === 'done' && !done) return false;
+      if (ui.status === 'todo' && done) return false;
+      return vs.some(match);
     });
     // 未完成的排前面（想做清單），同狀態依加入時間新到舊
-    list.sort((a, b) => (a.completions.length > 0) - (b.completions.length > 0) || String(b.addedAt).localeCompare(String(a.addedAt)));
+    const done = (vs) => vs.some((x) => x.completions.length);
+    const added = (vs) => vs.map((x) => String(x.addedAt)).sort().pop();
+    list.sort((a, b) => done(a) - done(b) || added(b).localeCompare(added(a)));
     const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
     ui.page = Math.min(Math.max(1, ui.page), pages);
     const shown = list.slice((ui.page - 1) * PAGE_SIZE, ui.page * PAGE_SIZE);
     el.innerHTML = `
       <div class="result-count">共 ${list.length} 道${pages > 1 ? ` · 第 ${ui.page} / ${pages} 頁` : ''}</div>
-      ${list.length ? `<div class="grid">${shown.map(cardHtml).join('')}</div>` : '<div class="empty">找不到符合的料理 🥲<br>換個關鍵字試試</div>'}
+      ${list.length ? `<div class="grid">${shown.map((vs) => cardHtml(vs)).join('')}</div>` : '<div class="empty">找不到符合的料理 🥲<br>換個關鍵字試試</div>'}
       ${pagerHtml(ui.page, pages)}`;
     el.querySelectorAll('[data-page]').forEach((b) => {
       b.onclick = () => {
@@ -327,11 +347,14 @@
       </nav>`;
   }
 
-  function cardHtml(r) {
-    const n = r.completions.length;
+  function cardHtml(vs) {
+    // 多個做法時，卡片連到最近做過的那個（沒做過就是第一個）
+    const r = [...vs].sort((a, b) => lastDate(b).localeCompare(lastDate(a)))[0];
+    const n = vs.reduce((m, x) => m + x.completions.length, 0);
+    const multi = vs.length > 1;
     const img = thumb(r);
     const words = ui.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const matched = words.length ? [...new Set(allIngredients(r).map((i) => i.name).filter((nm) => words.some((w) => nm.toLowerCase().includes(w))))] : [];
+    const matched = words.length ? [...new Set(vs.flatMap(allIngredients).map((i) => i.name).filter((nm) => words.some((w) => nm.toLowerCase().includes(w))))] : [];
     return `
       <a class="rcard${n ? '' : ' locked'}" href="#/r/${encodeURIComponent(r.id)}">
         <div class="rcard-img">
@@ -339,11 +362,12 @@
           <div class="rcard-tags">
             <span class="chip">${esc(r.category)}</span>
             ${r.freestyle ? '<span class="chip">自由料理</span>' : ''}
+            ${multi ? `<span class="chip">${vs.length} 種做法</span>` : ''}
           </div>
-          ${planBtn(r)}
+          ${multi ? '' : planBtn(r)}
         </div>
         <div class="rcard-body">
-          <div class="rcard-title">${esc(r.name)}</div>
+          <div class="rcard-title">${esc(dishName(r))}</div>
           ${matched.length ? `<div class="rcard-match">${matched.slice(0, 3).map((m) => `<span class="chip blue">${esc(m)}</span>`).join('')}</div>` : ''}
           <div class="rcard-meta">
             ${starsHtml(starsFor(n))}
@@ -356,8 +380,12 @@
   function viewRecipe(id) {
     const r = recipes.find((x) => x.id === id);
     if (!r) return `<a class="back" href="#/">← 返回</a><div class="empty">找不到這道料理</div>`;
-    const n = r.completions.length;
-    const last = r.completions[n - 1];
+    const vs = dishVersions(r);
+    const multi = vs.length > 1;
+    const n = dishCount(r);
+    const last = r.completions[r.completions.length - 1];
+    // 完成紀錄合併整道菜的所有做法，新的在前
+    const hist = vs.flatMap((x) => x.completions.map((c) => ({ ...c, v: x }))).sort((a, b) => b.date.localeCompare(a.date));
     const yt = r.video && r.video.youtubeId;
 
     return `
@@ -372,7 +400,8 @@
         </div>
         <div>
           <div class="eyebrow">${esc(r.category)}</div>
-          <h1 class="h1">${esc(r.name)}</h1>
+          <h1 class="h1">${esc(dishName(r))}</h1>
+          ${multi ? `<nav class="versions" aria-label="做法">${vs.map((x) => `<a href="#/r/${encodeURIComponent(x.id)}"${x === r ? ' class="on" aria-current="page"' : ''}>${esc(versionName(x))}${x.completions.length ? ` <small>×${x.completions.length}</small>` : ''}</a>`).join('')}</nav>` : ''}
           <div class="meta-row">
             <div class="meta-chips">
               ${r.freestyle ? '<span class="chip ok">自由料理</span>' : ''}
@@ -394,11 +423,12 @@
 
       <section class="section">
         <h2 class="h2">完成紀錄</h2>
-        ${n ? `<div class="history">${[...r.completions].reverse().map((c) => `
+        ${n ? `<div class="history">${hist.map((c) => `
           <div class="hist">
-            ${c.photo ? `<button class="hist-photo" data-zoom="${esc(c.photo)}" aria-label="放大照片：${esc(r.name)} ${esc(c.date)}"><img src="${esc(c.photo)}" alt="${esc(r.name)} ${esc(c.date)}" loading="lazy"></button>` : ''}
+            ${c.photo ? `<button class="hist-photo" data-zoom="${esc(c.photo)}" aria-label="放大照片：${esc(c.v.name)} ${esc(c.date)}"><img src="${esc(c.photo)}" alt="${esc(c.v.name)} ${esc(c.date)}" loading="lazy"></button>` : ''}
             <div class="hist-body">
               <div class="date"><span>${fmtFull(c.date)}</span>${c.rating ? `<span class="stars">${'★'.repeat(c.rating)}</span>` : ''}</div>
+              ${multi ? `<div class="hist-ver">${esc(versionName(c.v))}</div>` : ''}
               ${c.note ? `<p>${esc(c.note)}</p>` : ''}
               ${c.variation ? `<p>🎨 ${esc(c.variation)}</p>` : ''}
               ${c.improve ? `<p>📝 下次：${esc(c.improve)}</p>` : ''}
