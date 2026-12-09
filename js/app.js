@@ -389,7 +389,10 @@
     const yt = r.video && r.video.youtubeId;
 
     return `
-      <a class="back" href="#/">← 返回食譜</a>
+      <div class="detail-top">
+        <a class="back" href="#/">← 返回食譜</a>
+        ${multi ? `<nav class="versions" aria-label="做法">${vs.map((x) => `<a href="#/r/${encodeURIComponent(x.id)}"${x === r ? ' class="on" aria-current="page"' : ''}>${esc(versionName(x))}${x.completions.length ? ` <small>×${x.completions.length}</small>` : ''}</a>`).join('')}</nav>` : ''}
+      </div>
       <div class="detail-head">
         <div>
           ${yt ? `<div class="video" id="video">
@@ -401,7 +404,6 @@
         <div>
           <div class="eyebrow">${esc(r.category)}</div>
           <h1 class="h1">${esc(dishName(r))}</h1>
-          ${multi ? `<nav class="versions" aria-label="做法">${vs.map((x) => `<a href="#/r/${encodeURIComponent(x.id)}"${x === r ? ' class="on" aria-current="page"' : ''}>${esc(versionName(x))}${x.completions.length ? ` <small>×${x.completions.length}</small>` : ''}</a>`).join('')}</nav>` : ''}
           <div class="meta-row">
             <div class="meta-chips">
               ${r.freestyle ? '<span class="chip ok">自由料理</span>' : ''}
