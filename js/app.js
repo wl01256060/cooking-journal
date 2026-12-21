@@ -347,11 +347,12 @@
       </nav>`;
   }
 
-  function cardHtml(vs) {
+  // only：只顯示指定的做法（計劃頁用），星星仍以整道菜計算
+  function cardHtml(vs, only) {
     // 多個做法時，卡片連到最近做過的那個（沒做過就是第一個）
-    const r = [...vs].sort((a, b) => lastDate(b).localeCompare(lastDate(a)))[0];
+    const r = only || [...vs].sort((a, b) => lastDate(b).localeCompare(lastDate(a)))[0];
     const n = vs.reduce((m, x) => m + x.completions.length, 0);
-    const multi = vs.length > 1;
+    const multi = !only && vs.length > 1;
     const img = thumb(r);
     const words = ui.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matched = words.length ? [...new Set(vs.flatMap(allIngredients).map((i) => i.name).filter((nm) => words.some((w) => nm.toLowerCase().includes(w))))] : [];
@@ -367,7 +368,7 @@
           ${multi ? '' : planBtn(r)}
         </div>
         <div class="rcard-body">
-          <div class="rcard-title">${esc(dishName(r))}</div>
+          <div class="rcard-title">${esc(only ? r.name : dishName(r))}</div>
           ${matched.length ? `<div class="rcard-match">${matched.slice(0, 3).map((m) => `<span class="chip blue">${esc(m)}</span>`).join('')}</div>` : ''}
           <div class="rcard-meta">
             ${starsHtml(starsFor(n))}
@@ -540,7 +541,7 @@
         <h2 class="h2">要做的料理 <span class="chip">${plan.length} 道</span></h2>
         ${plan.length ? `<div class="grid">${plan.map((p) => {
           const r = recipes.find((x) => x.id === p.id);
-          return cardHtml(r).replace('<div class="rcard-tags">', `<div class="rcard-tags">${doneSince(r, p.addedAt) ? '<span class="chip ok">已完成</span>' : ''}`);
+          return cardHtml(dishVersions(r), r).replace('<div class="rcard-tags">', `<div class="rcard-tags">${doneSince(r, p.addedAt) ? '<span class="chip ok">已完成</span>' : ''}`);
         }).join('')}</div>`
         : '<div class="empty">還沒有加入任何料理<br>到食譜頁按卡片右上角的「＋」加入</div>'}
       </section>
