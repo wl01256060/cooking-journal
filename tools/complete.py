@@ -10,7 +10,7 @@
       --category 家常菜 --techniques 炒 [--ingredients 白飯,雞蛋,蔥] [--seasons 秋] \
       [--difficulty 1] [--description 一句話介紹]
 """
-import argparse, datetime, json, os, subprocess, sys
+import argparse, datetime, json, os, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data", "recipes.json")
@@ -62,13 +62,24 @@ if a.photo:
     while os.path.exists(os.path.join(ROOT, "images", name)):
         name, n = f"{base}-{n}.jpg", n + 1
     out = os.path.join(ROOT, "images", name)
-    # macOS sips：轉 JPEG（支援 HEIC）、長邊 1400px、品質 80
-    info = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", a.photo],
-                          check=True, capture_output=True, text=True).stdout
-    longest = max(int(l.split(":")[1]) for l in info.splitlines() if "pixel" in l)
-    resize = ["-Z", "1400"] if longest > 1400 else []
-    subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", *resize,
-                    a.photo, "--out", out], check=True, capture_output=True)
+    # 轉 JPEG（支援 HEIC）、長邊 1400px、品質 80；macOS 用 sips，其他系統用 Pillow
+    if shutil.which("sips"):
+        info = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", a.photo],
+                              check=True, capture_output=True, text=True).stdout
+        longest = max(int(l.split(":")[1]) for l in info.splitlines() if "pixel" in l)
+        resize = ["-Z", "1400"] if longest > 1400 else []
+        subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", *resize,
+                        a.photo, "--out", out], check=True, capture_output=True)
+    else:
+        from PIL import Image, ImageOps
+        try:
+            from pillow_heif import register_heif_opener
+            register_heif_opener()
+        except ImportError:
+            pass
+        img = ImageOps.exif_transpose(Image.open(a.photo)).convert("RGB")
+        img.thumbnail((1400, 1400))
+        img.save(out, "JPEG", quality=80)
     entry["photo"] = f"images/{name}"
 for k in ("note", "improve", "variation"):
     if getattr(a, k):
