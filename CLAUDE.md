@@ -23,6 +23,7 @@
    → `.work/<id>/` 內有 meta.txt、description.txt、transcript.txt（字幕或 Whisper 轉錄）、frames/（每 8 秒一張）
 2. 找份量的地方（依序）：說明欄 → 畫面上的文字 → 片尾的材料表 → Shorts 的置頂留言
    - 畫面：`tools/contact_sheets.sh <id>` 產生 `.work/<id>/sheets/s_XX.jpg` 再讀圖；字太小就用 ffmpeg crop 放大單張
+   - 詹姆士的影片：片頭約 12～22 秒有材料表，只出現幾秒，每 8 秒一張會漏掉，要用 `fps=1` 重新擷取這一段
    - Shorts 留言：`yt-dlp --skip-download --write-comments --extractor-args "youtube:max_comments=20;comment_sort=top" -o c <url>`，看 `c.info.json` 裡 `author_is_uploader` 的留言
    - Shorts 太短，畫面用 `fps=1/2` 重新擷取
 3. 整理成 recipe（外語翻成繁體中文），寫成 JSON 陣列檔後 `python3 tools/add_recipes.py <file>`。id 用英文 kebab-case，`addedAt` 填今天。Whisper 會有錯字，要依常識校正。
